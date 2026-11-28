@@ -133,3 +133,34 @@ if (form) {
   if (params.get("intent") === "chapter")
     form.elements.namedItem("role").value = "2";
 }
+
+// Enable server submission only when the portal API is available on this host.
+// The existing download form remains an explicit local-draft fallback.
+if (form && typeof fetch === "function") {
+  fetch("/api/public/communities", { credentials: "same-origin" })
+    .then(async (response) => {
+      if (
+        !response.ok ||
+        !response.headers.get("content-type")?.includes("application/json")
+      )
+        return;
+      const directory = await response.json();
+      if (!Array.isArray(directory.communities)) return;
+      const link = document.createElement("a");
+      link.className = "button secondary";
+      link.textContent =
+        form.dataset.language === "zh"
+          ? "在线提交参与意向"
+          : "Submit your interest online";
+      const destination = () =>
+        `/${form.dataset.language}/cities/?city=${encodeURIComponent(form.elements.namedItem("city").value)}#participate`;
+      link.href = destination();
+      form.elements.namedItem("city").addEventListener("input", () => {
+        link.href = destination();
+      });
+      form.querySelector(".form-actions").append(link);
+    })
+    .catch(() => {
+      /* The local draft remains usable if the portal is offline. */
+    });
+}

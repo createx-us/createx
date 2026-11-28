@@ -16,7 +16,8 @@ const esc = (s: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 const lines = (s: string) => esc(s).replaceAll("\n", "<br>");
-const url = (l: Language, p: Page = "") => `/${l}/${p ? p + "/" : ""}`;
+type SitePage = Page | "challenges";
+const url = (l: Language, p: SitePage = "") => `/${l}/${p ? p + "/" : ""}`;
 const logo =
   '<img class="brand-logo" src="/assets/createx-logo.webp" width="108" height="72" alt="CreateX">';
 const arrow = '<span aria-hidden="true">↗</span>';
@@ -33,10 +34,37 @@ const section = (id: string, html: string) =>
 function heroArtwork(l: Language) {
   return `<div class="brand-artwork"><img src="/assets/createx-co-creation.webp" width="1536" height="1024" alt="${l === "zh" ? "概念插画：不同背景的人在城市开放空间一起制作社区原型" : "Concept illustration: people from different backgrounds build a community prototype together in an open city space"}" fetchpriority="high"><div class="artwork-caption"><span>${l === "zh" ? "城市共创 · 概念插画" : "Co-creation · concept illustration"}</span><span>${l === "zh" ? "每一种可能，都始于连接。" : "Every possibility begins with a connection."}</span></div></div>`;
 }
-function header(l: Language, p: Page) {
+function loginEntry(l: Language) {
+  const zh = l === "zh";
+  return `<details class="login-entry"><summary>${zh ? "登录" : "Log in"}</summary><div class="login-options"><a href="/portal/?lang=${l}&amp;view=myTasks"><strong>${zh ? "注册 / 参与者登录" : "Register / participant login"}</strong><span>${zh ? "我的任务、参与的挑战与提交" : "Your tasks, challenges and contributions"}</span></a><a href="/portal/?lang=${l}&amp;view=hub"><strong>${zh ? "城市负责人登录" : "City lead login"}</strong><span>${zh ? "管理城市团队与挑战协作" : "Manage your city team and challenges"}</span></a><p>${zh ? "验证邮箱即可加入；城市负责人权限需申请审核。" : "Verify your email to join. City leadership requires approval."}</p><a class="login-apply" href="/portal/?lang=${l}&amp;view=launchCity">${zh ? "申请成为城市负责人" : "Apply to lead a city"}</a></div></details>`;
+}
+function challengeLabel(l: Language) {
+  return l === "zh" ? "探索挑战" : "Explore challenges";
+}
+function header(l: Language, p: SitePage) {
   const c = copy[l],
     other = l === "en" ? "zh" : "en";
-  return `<a class="skip-link" href="#main">${c.skip}</a><header class="site-header"><div class="header-inner"><a class="brand" href="${url(l)}" aria-label="CreateX ${c.nav[0]}">${logo}</a><nav class="desktop-nav" aria-label="${l === "zh" ? "主导航" : "Main navigation"}">${(["practice", "chapters", "partners", "resources"] as Page[]).map((x) => `<a class="nav-link" href="${url(l, x)}"${x === p ? ' aria-current="page"' : ""}>${esc(c.nav[pages.indexOf(x)])}</a>`).join("")}</nav><div class="header-actions"><a class="language-switch" data-language-switch href="${url(other, p)}" lang="${copy[other].lang}" hreflang="${copy[other].lang}" aria-label="${l === "en" ? "切换为中文" : "Switch to English"}">${c.other}</a>${anchor(c.join, url(l, "join"), "button primary")}<button class="menu-toggle" data-menu-toggle aria-controls="mobile-nav" aria-expanded="false" aria-label="${c.menu}" data-open="${c.menu}" data-close="${c.close}">☰</button></div></div><nav class="mobile-nav" id="mobile-nav" hidden aria-label="${l === "zh" ? "手机导航" : "Mobile navigation"}">${pages.map((x, i) => `<a href="${url(l, x)}"${x === p ? ' aria-current="page"' : ""}>${esc(c.nav[i])}</a>`).join("")}</nav><noscript><nav class="nojs-nav container" aria-label="${l === "zh" ? "备用导航" : "Navigation without JavaScript"}">${pages.map((x, i) => `<a href="${url(l, x)}">${esc(c.nav[i])}</a>`).join("")}</nav></noscript></header>`;
+  const navigation = (items: readonly Page[]) =>
+    items.flatMap((x) => (x === "chapters" ? [x, "challenges" as const] : [x]));
+  const navItem = (x: SitePage, className = "") =>
+    `<a${className ? ` class="${className}"` : ""} href="${url(l, x)}"${x === p ? ' aria-current="page"' : ""}>${esc(x === "challenges" ? challengeLabel(l) : c.nav[pages.indexOf(x)])}</a>`;
+  return `<a class="skip-link" href="#main">${c.skip}</a><header class="site-header"><div class="header-inner"><a class="brand" href="${url(l)}" aria-label="CreateX ${c.nav[0]}">${logo}</a><nav class="desktop-nav" aria-label="${l === "zh" ? "主导航" : "Main navigation"}">${navigation(
+    ["practice", "chapters", "partners", "resources"],
+  )
+    .map((x) => navItem(x, "nav-link"))
+    .join(
+      "",
+    )}</nav><div class="header-actions">${loginEntry(l)}<a class="language-switch" data-language-switch href="${url(other, p)}" lang="${copy[other].lang}" hreflang="${copy[other].lang}" aria-label="${l === "en" ? "切换为中文" : "Switch to English"}">${c.other}</a>${anchor(c.join, url(l, "join"), "button primary")}<button class="menu-toggle" data-menu-toggle aria-controls="mobile-nav" aria-expanded="false" aria-label="${c.menu}" data-open="${c.menu}" data-close="${c.close}">☰</button></div></div><nav class="mobile-nav" id="mobile-nav" hidden aria-label="${l === "zh" ? "手机导航" : "Mobile navigation"}">${navigation(
+    pages,
+  )
+    .map((x) => navItem(x))
+    .join(
+      "",
+    )}</nav><noscript><nav class="nojs-nav container" aria-label="${l === "zh" ? "备用导航" : "Navigation without JavaScript"}">${navigation(
+    pages,
+  )
+    .map((x) => navItem(x))
+    .join("")}</nav></noscript></header>`;
 }
 function footer(l: Language) {
   const c = copy[l];
@@ -100,7 +128,7 @@ function roleList(l: Language, full = false) {
 }
 function home(l: Language) {
   const c = copy[l];
-  return `<section class="hero container" id="top"><div class="hero-copy"><p class="eyebrow">${c.eyebrow}</p><h1>${lines(c.title)}</h1><p>${c.description}</p><div class="hero-actions">${anchor(l === "zh" ? "找到本地社区" : "Find your local community", url(l, "chapters") + "#explore", "button primary")}${anchor(c.explore, url(l, "practice"))}</div><p class="hero-note">${c.heroNote}</p></div><figure class="hero-visual">${heroArtwork(l)}</figure></section><nav class="brand-path container" aria-label="${l === "zh" ? "探索 CreateX" : "Explore CreateX"}"><a href="#why"><span>01 / WHY</span><strong>${l === "zh" ? "为什么，一起创造" : "Why we create together"}</strong></a><a href="#practice"><span>02 / HOW</span><strong>${l === "zh" ? "从想法，走向实践" : "From ideas to practice"}</strong></a><a href="#cities"><span>03 / WHERE</span><strong>${l === "zh" ? "扎根本地，连接彼此" : "Local roots, shared learning"}</strong></a></nav>${section("why", heading(c.whyLabel, c.whyTitle) + `<div class="split"><p class="lead">${c.whyText}</p><div class="panel accent"><p class="eyebrow">INFORMATION × SPACE × RELATIONSHIP</p><h3>${l === "zh" ? "让知识、空间与关系，形成持续的创新现场。" : "Knowledge, space, and relationships—a place for possibility to take shape."}</h3><p>${c.heroNote}</p></div></div><div class="principles">${c.principles.map((r, i) => `<article class="principle"><span class="step-number">0${i + 1}</span><h3>${r[0]}</h3><p>${r[1]}</p></article>`).join("")}</div>`)}${section("practice", heading(c.howLabel, c.howTitle, c.howText) + `<div class="path">${c.homeSteps.map((r, i) => `<article class="path-step"><span class="step-number">0${i + 1}</span><h3>${r[0]}</h3><p>${r[1]}</p></article>`).join("")}</div>${anchor(c.explore, url(l, "practice"))}${anchor(l === "zh" ? "了解挑战协作路径" : "Explore the challenge pathway", url(l, "practice") + "#challenges")}`)}${section("cities", heading(c.cityLabel, c.cityTitle, c.cityText) + `<div class="panel dark"><p class="eyebrow">${c.vision}</p><h2>${lines(c.visionTitle)}</h2><p>${c.visionNote}</p>${anchor(c.cityLink, url(l, "chapters"))}</div>`)}${section("roles", heading(c.rolesLabel, c.rolesTitle, c.rolesText) + roleList(l) + anchor(c.viewRoles, url(l, "join")))}${cta(l)}`;
+  return `<section class="hero container" id="top"><div class="hero-copy"><p class="eyebrow">${c.eyebrow}</p><h1>${lines(c.title)}</h1><p>${c.description}</p><div class="hero-actions">${anchor(l === "zh" ? "找到本地社区" : "Find your local community", url(l, "chapters") + "#explore", "button primary")}${anchor(challengeLabel(l), url(l, "challenges"), "button secondary")}</div><p class="hero-note">${c.heroNote}</p></div><figure class="hero-visual">${heroArtwork(l)}</figure></section><nav class="brand-path container" aria-label="${l === "zh" ? "探索 CreateX" : "Explore CreateX"}"><a href="#why"><span>01 / WHY</span><strong>${l === "zh" ? "为什么，一起创造" : "Why we create together"}</strong></a><a href="#practice"><span>02 / HOW</span><strong>${l === "zh" ? "从想法，走向实践" : "From ideas to practice"}</strong></a><a href="#cities"><span>03 / WHERE</span><strong>${l === "zh" ? "扎根本地，连接彼此" : "Local roots, shared learning"}</strong></a></nav>${section("why", heading(c.whyLabel, c.whyTitle) + `<div class="split"><p class="lead">${c.whyText}</p><div class="panel accent"><p class="eyebrow">INFORMATION × SPACE × RELATIONSHIP</p><h3>${l === "zh" ? "让知识、空间与关系，形成持续的创新现场。" : "Knowledge, space, and relationships—a place for possibility to take shape."}</h3><p>${c.heroNote}</p></div></div><div class="principles">${c.principles.map((r, i) => `<article class="principle"><span class="step-number">0${i + 1}</span><h3>${r[0]}</h3><p>${r[1]}</p></article>`).join("")}</div>`)}${section("practice", heading(c.howLabel, c.howTitle, c.howText) + `<div class="path">${c.homeSteps.map((r, i) => `<article class="path-step"><span class="step-number">0${i + 1}</span><h3>${r[0]}</h3><p>${r[1]}</p></article>`).join("")}</div>${anchor(c.explore, url(l, "practice"))}${anchor(l === "zh" ? "了解挑战协作路径" : "Explore the challenge pathway", url(l, "practice") + "#challenges")}`)}${section("cities", heading(c.cityLabel, c.cityTitle, c.cityText) + `<div class="panel dark"><p class="eyebrow">${c.vision}</p><h2>${lines(c.visionTitle)}</h2><p>${c.visionNote}</p>${anchor(c.cityLink, url(l, "chapters"))}</div>`)}${section("roles", heading(c.rolesLabel, c.rolesTitle, c.rolesText) + roleList(l) + anchor(c.viewRoles, url(l, "join")))}${cta(l)}`;
 }
 function challengePath(l: Language) {
   const m = challengeModel[l];
@@ -171,6 +199,10 @@ function chapters(l: Language) {
     pageHero(l, "chapters", c.chaptersTitle, c.chaptersIntro) +
     communityFinder(l) +
     communityNetwork(l) +
+    section(
+      "open-challenges",
+      anchor(challengeLabel(l), url(l, "challenges"), "button secondary"),
+    ) +
     section(
       "roles",
       heading(
@@ -303,14 +335,14 @@ const renderers: Record<Page, (l: Language) => string> = {
   governance,
   resources,
 };
-function html(l: Language, p: Page, body: string, status404 = false) {
+function html(l: Language, p: SitePage, body: string, status404 = false) {
   const c = copy[l];
   const title = status404
     ? "404 · CreateX"
     : p
-      ? `${c.nav[pages.indexOf(p)]} · CreateX`
+      ? `${p === "challenges" ? challengeLabel(l) : c.nav[pages.indexOf(p)]} · CreateX`
       : `CreateX — ${c.title.replace("\n", " ")}`;
-  const descriptions: Record<Page, string> = {
+  const descriptions: Record<SitePage, string> = {
     "": c.description,
     practice: c.practiceIntro,
     chapters: c.chaptersIntro,
@@ -318,9 +350,13 @@ function html(l: Language, p: Page, body: string, status404 = false) {
     partners: c.partnersIntro,
     governance: c.governanceIntro,
     resources: c.resourcesIntro,
+    challenges:
+      l === "zh"
+        ? "发现 CreateX 的公开挑战，找到下一步行动。"
+        : "Find a public challenge and choose your next step.",
   };
   const description = descriptions[p];
-  return `<!doctype html><html lang="${c.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(description)}"><meta name="theme-color" content="${brand.colors.paper}"><meta name="createx-version" content="${brand.version}"><title>${esc(title)}</title>${status404 ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${brand.origin}${url(l, p)}">${languages.map((x) => `<link rel="alternate" hreflang="${copy[x].lang}" href="${brand.origin}${url(x, p)}">`).join("")}<link rel="alternate" hreflang="x-default" href="${brand.origin}${url("en", p)}">`}<meta property="og:type" content="website"><meta property="og:site_name" content="CreateX"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${brand.origin}${url(l, p)}"><meta property="og:image" content="${brand.origin}/assets/social.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/assets/styles.css?v=${brand.version}"><script src="/assets/app.js" defer></script>${p === "chapters" ? '<link rel="stylesheet" href="/assets/leaflet.css"><script src="/assets/leaflet.js" defer></script><script src="/assets/community.js" defer></script>' : ""}</head><body>${header(l, p)}<main id="main" tabindex="-1">${body}</main>${footer(l)}</body></html>`;
+  return `<!doctype html><html lang="${c.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(description)}"><meta name="theme-color" content="${brand.colors.paper}"><meta name="createx-version" content="${brand.version}"><title>${esc(title)}</title>${status404 || p === "challenges" ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${brand.origin}${url(l, p)}">${languages.map((x) => `<link rel="alternate" hreflang="${copy[x].lang}" href="${brand.origin}${url(x, p)}">`).join("")}<link rel="alternate" hreflang="x-default" href="${brand.origin}${url("en", p)}">`}<meta property="og:type" content="website"><meta property="og:site_name" content="CreateX"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${brand.origin}${url(l, p)}"><meta property="og:image" content="${brand.origin}/assets/social.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/assets/styles.css?v=${brand.version}"><script src="/assets/app.js" defer></script>${p === "chapters" ? '<link rel="stylesheet" href="/assets/leaflet.css"><script src="/assets/leaflet.js" defer></script><script src="/assets/community.js" defer></script>' : ""}</head><body>${header(l, p)}<main id="main" tabindex="-1">${body}</main>${footer(l)}</body></html>`;
 }
 await rm(out, { recursive: true, force: true });
 await mkdir(resolve(out, "assets"), { recursive: true });
@@ -336,6 +372,18 @@ for (const l of languages)
     await mkdir(dir, { recursive: true });
     await writeFile(resolve(dir, "index.html"), html(l, p, renderers[p](l)));
   }
+for (const l of languages) {
+  const dir = resolve(out, l, "challenges");
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    resolve(dir, "index.html"),
+    html(
+      l,
+      "challenges",
+      `<section class="page-hero container"><h1 class="page-title">${challengeLabel(l)}</h1><p class="page-description">${l === "zh" ? "暂时无法加载在线挑战目录。" : "The online challenge directory is temporarily unavailable."}</p><div class="hero-actions">${anchor(l === "zh" ? "查找城市社区" : "Find a local community", url(l, "chapters") + "#explore", "button primary")}${anchor(copy[l].prepare, url(l, "join") + "#application", "button secondary")}</div></section>`,
+    ),
+  );
+}
 await writeFile(resolve(out, "index.html"), html("en", "", home("en")));
 for (const [src, dest] of [
   ["styles.css", "assets/styles.css"],
@@ -427,5 +475,5 @@ await writeFile(
   `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; form-action 'none'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  X-CreateX-Version: ${brand.version}\n/assets/*\n  Cache-Control: public, max-age=3600\n/downloads/*\n  Content-Disposition: attachment\n`,
 );
 console.log(
-  `Built ${languages.length * pages.length} localized pages, 8 public resources, and a custom 404 → ${out}`,
+  `Built ${languages.length * pages.length} localized pages, 2 challenge fallbacks, 8 public resources, and a custom 404 → ${out}`,
 );
