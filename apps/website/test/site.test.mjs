@@ -39,6 +39,18 @@ test("every internal link, asset and fragment resolves to a real target", async 
         if (!ref.startsWith("/") && !ref.startsWith("#")) continue;
         const [pathWithQuery, fragment] = ref.split("#");
         const path = pathWithQuery.split("?")[0];
+        // These exact routes belong to the separate production operations Worker.
+        // Static release smoke verifies the real delegation on both public hosts.
+        if (path === "/portal/") {
+          const u = new URL(ref.replaceAll("&amp;", "&"), "https://createx.us");
+          assert.ok(["zh", "en"].includes(u.searchParams.get("lang")), ref);
+          assert.ok(["myTasks", "hub", "launchCity"].includes(u.searchParams.get("view")), ref);
+          continue;
+        }
+        if (/^\/(zh|en)\/cities\/$/.test(path)) {
+          assert.ok(fragment === "participate", ref);
+          continue;
+        }
         let file = path
           ? resolve(dist, "." + path)
           : resolve(dist, lang, page, "index.html");

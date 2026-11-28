@@ -21,7 +21,8 @@ if (finder) {
   let communities = [],
     map,
     markerLayer,
-    selectedCity = "";
+    selectedCity = "",
+    portalAvailable = false;
   const cityFromURL = () =>
     (new URL(window.location.href).searchParams.get("city") || "")
       .trim()
@@ -66,7 +67,7 @@ if (finder) {
     );
     if (matches.length) {
       results.append(
-        text("h3", zh ? "已核实的开放社区" : "Verified open communities"),
+        text("h3", zh ? "已核实的城市社区" : "Verified city communities"),
       );
       for (const c of matches) {
         const card = document.createElement("article");
@@ -74,11 +75,24 @@ if (finder) {
         card.append(
           text("h3", zh ? c.name : c.name_en || c.name),
           text("p", c.city),
-          text("p", c.summary || ""),
+          text("p", zh ? c.summary || "" : c.summary_en || c.summary || ""),
+          text(
+            "p",
+            c.status === "forming"
+              ? zh
+                ? "筹建中"
+                : "Forming"
+              : zh
+                ? "开放参与"
+                : "Open to participation",
+          ),
         );
-        const href = safeURL(c.contact_url);
+        const href =
+          portalAvailable && c.slug && /^[a-z0-9-]+$/.test(c.slug)
+            ? `/${zh ? "zh" : "en"}/cities/${c.slug}/`
+            : safeURL(c.contact_url);
         if (href) {
-          const a = text("a", zh ? "联系本地社区" : "Contact this community");
+          const a = text("a", zh ? "进入城市社区" : "Open city community");
           a.href = href;
           a.className = "button primary";
           a.rel = "noopener noreferrer";
@@ -101,15 +115,27 @@ if (finder) {
         text(
           "p",
           zh
-            ? "目前发布目录尚未确认可公开加入的社区。你可以准备筹建或参与意向，与已认识的组织者确认联系渠道；这不是报名成功或城市授权。"
-            : "The published directory does not yet confirm a community you can join here. Prepare an interest note and confirm a channel with an organizer you know. This is not a successful registration or city authorization.",
+            ? portalAvailable
+              ? "目前没有匹配的已核实社区。你可以进入城市门户提交筹建或参与意向，由核心团队跟进。"
+              : "目前没有匹配的已核实社区。你可以先准备本地筹建意向草稿。"
+            : portalAvailable
+              ? "No verified community matches yet. Visit the city portal to submit an interest for follow-up."
+              : "No verified community matches yet. You can prepare a local interest draft.",
         ),
       );
       const a = text(
         "a",
-        zh ? "准备本地共建意向" : "Prepare a local interest note",
+        portalAvailable
+          ? zh
+            ? "提交本地共建意向"
+            : "Submit a local interest"
+          : zh
+            ? "准备本地共建意向"
+            : "Prepare a local interest note",
       );
-      a.href = `/${zh ? "zh" : "en"}/join/?city=${encodeURIComponent(selectedCity)}&intent=chapter#application`;
+      a.href = portalAvailable
+        ? `/${zh ? "zh" : "en"}/cities/?city=${encodeURIComponent(selectedCity)}#participate`
+        : `/${zh ? "zh" : "en"}/join/?city=${encodeURIComponent(selectedCity)}&intent=chapter#application`;
       a.className = "button primary";
       results.append(a);
     }
@@ -172,13 +198,14 @@ if (finder) {
   async function load() {
     try {
       let r = await fetch("/api/public/communities");
-      if (!r.ok || !r.headers.get("content-type")?.includes("application/json"))
-        r = await fetch("/data/communities.json");
+      portalAvailable =
+        r.ok && r.headers.get("content-type")?.includes("application/json");
+      if (!portalAvailable) r = await fetch("/data/communities.json");
       if (!r.ok) throw Error("directory");
       const data = await r.json();
       communities = (data.communities || []).filter(
         (c) =>
-          c.status === "active" &&
+          ["active", "forming"].includes(c.status) &&
           c.verified === true &&
           safeURL(c.contact_url),
       );
